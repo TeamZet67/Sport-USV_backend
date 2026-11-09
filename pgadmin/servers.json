@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Sport Management USV",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "sport_management_usv",
+      "Username": "usv_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}

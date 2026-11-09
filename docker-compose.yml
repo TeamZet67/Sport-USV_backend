@@ -1,0 +1,50 @@
+name: sport-management-usv
+
+services:
+  postgres:
+    # imaginea oficială postgres:16, prin mirror-ul AWS (Docker Hub poate fi blocat în rețea)
+    image: public.ecr.aws/docker/library/postgres:16
+    container_name: sport_management_usv_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sport_management_usv
+      POSTGRES_USER: ${POSTGRES_USER:-usv_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-usv_dev_pass}
+      TZ: Europe/Bucharest
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pgadmin:
+    # imaginea oficială dpage/pgadmin4, prin mirror-ul Google (Docker Hub poate fi blocat în rețea)
+    image: mirror.gcr.io/dpage/pgadmin4:latest
+    container_name: sport_management_usv_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@usv.ro
+      PGADMIN_DEFAULT_PASSWORD: admin
+      # mod desktop: fără ecran de login în browser
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  # reuse the volumes created by the original setup, keeping existing data
+  pgdata:
+    name: ip_pgdata
+  pgadmin_data:
+    name: ip_pgadmin_data
