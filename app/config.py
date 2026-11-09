@@ -19,6 +19,16 @@ class Settings(BaseSettings):
         "postgresql+psycopg://usv_admin:usv_dev_pass"
         "@localhost:5432/sport_management_usv"
     )
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return the allowed CORS origins from the comma-separated value."""
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache
