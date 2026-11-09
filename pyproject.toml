@@ -1,0 +1,6 @@
+[project]
+name = "sport-management-backend"
+version = "0.1.0"
+description = "REST API for Sport Management USV facility bookings."
+readme = "README.md"
+requires-python = ">=3.12"
