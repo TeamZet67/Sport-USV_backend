@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.facility import Facility as FacilityModel
+from app.schemas.error import ErrorResponse
 from app.schemas.facility import Facility, FacilityInput, FacilityType
 from app.services.facility_service import (
     FacilityConflictError,
@@ -15,6 +16,10 @@ from app.services.facility_service import (
 )
 
 router = APIRouter(prefix="/facilities", tags=["Facilities"])
+
+NOT_FOUND = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}}
+BAD_REQUEST = {status.HTTP_400_BAD_REQUEST: {"model": ErrorResponse}}
+CONFLICT = {status.HTTP_409_CONFLICT: {"model": ErrorResponse}}
 
 FacilityId = Annotated[int, Path(alias="facilityId")]
 
@@ -33,7 +38,7 @@ def _not_found(error: FacilityNotFoundError) -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail=str(error))
 
 
-@router.get("", response_model=list[Facility])
+@router.get("", response_model=list[Facility], responses=BAD_REQUEST)
 def list_facilities(
     service: Service,
     facility_type: Annotated[FacilityType | None, Query(alias="type")] = None,
@@ -43,7 +48,7 @@ def list_facilities(
     return service.list_facilities(facility_type, active)
 
 
-@router.get("/{facilityId}", response_model=Facility)
+@router.get("/{facilityId}", response_model=Facility, responses=NOT_FOUND)
 def get_facility(facility_id: FacilityId, service: Service) -> FacilityModel:
     """Return a single facility."""
     try:
@@ -52,13 +57,22 @@ def get_facility(facility_id: FacilityId, service: Service) -> FacilityModel:
         raise _not_found(error) from error
 
 
-@router.post("", response_model=Facility, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=Facility,
+    status_code=status.HTTP_201_CREATED,
+    responses=BAD_REQUEST,
+)
 def create_facility(data: FacilityInput, service: Service) -> FacilityModel:
     """Create a new facility."""
     return service.create_facility(data)
 
 
-@router.put("/{facilityId}", response_model=Facility)
+@router.put(
+    "/{facilityId}",
+    response_model=Facility,
+    responses={**BAD_REQUEST, **NOT_FOUND},
+)
 def update_facility(
     facility_id: FacilityId, data: FacilityInput, service: Service
 ) -> FacilityModel:
@@ -69,7 +83,11 @@ def update_facility(
         raise _not_found(error) from error
 
 
-@router.delete("/{facilityId}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{facilityId}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**NOT_FOUND, **CONFLICT},
+)
 def delete_facility(facility_id: FacilityId, service: Service) -> None:
     """Delete a facility that has no bookings."""
     try:
