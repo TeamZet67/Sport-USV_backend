@@ -1,0 +1,27 @@
+"""Application settings loaded from environment variables and ``.env``."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration of the backend."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Sport Management USV API"
+    database_url: str = (
+        "postgresql+psycopg://usv_admin:usv_dev_pass"
+        "@localhost:5432/sport_management_usv"
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the cached application settings."""
+    return Settings()

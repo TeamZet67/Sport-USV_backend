@@ -1,2 +1,8 @@
+# Runtime
+fastapi==0.162.2
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+pydantic-settings==2.16.2
+
 # Development tools
 ruff==0.17.4
