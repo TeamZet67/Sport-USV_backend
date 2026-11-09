@@ -7,4 +7,6 @@ sqlalchemy==2.1.8
 psycopg[binary]==3.3.8
 
 # Development tools
+pytest==9.2.0
+httpx==0.28.1
 ruff==0.17.4
