@@ -20,6 +20,9 @@ class Settings(BaseSettings):
         "@localhost:5432/sport_management_usv"
     )
     cors_origins: str = "http://localhost:5173"
+    jwt_secret_key: str = "dev-only-secret-key-change-me-0123456789abcdef"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60
 
     @property
     def cors_origin_list(self) -> list[str]:

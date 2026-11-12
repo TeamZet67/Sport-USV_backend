@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_exception_handlers
-from app.routers import facilities
+from app.routers import auth, facilities, users
 
 API_PREFIX = "/api/v1"
 
@@ -20,6 +20,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 register_exception_handlers(app)
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(facilities.router, prefix=API_PREFIX)
 
 

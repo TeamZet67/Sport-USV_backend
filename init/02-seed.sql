@@ -1,13 +1,13 @@
 -- =====================================================================
 -- Date de test (rulat automat după 01-schema.sql la prima pornire)
--- Hash-urile de parolă sunt doar placeholder-e, nu parole reale.
+-- Toți utilizatorii de test au parola: Parola123! (hash bcrypt, doar pentru dezvoltare).
 -- =====================================================================
 
 INSERT INTO users (email, password_hash, first_name, last_name, phone, role) VALUES
-    ('admin.sport@usv.ro',        '$2a$10$placeholderplaceholderplaceholderplaceholderpla', 'Admin',  'Sport',     '0230000000', 'ADMIN'),
-    ('ana.popescu@student.usv.ro', '$2a$10$placeholderplaceholderplaceholderplaceholderpla', 'Ana',    'Popescu',   '0740000001', 'STUDENT'),
-    ('ion.ionescu@student.usv.ro', '$2a$10$placeholderplaceholderplaceholderplaceholderpla', 'Ion',    'Ionescu',   '0740000002', 'STUDENT'),
-    ('maria.rusu@student.usv.ro',  '$2a$10$placeholderplaceholderplaceholderplaceholderpla', 'Maria',  'Rusu',      NULL,         'STUDENT');
+    ('admin.sport@usv.ro',        '$2b$12$1WOgqorq4pDOoCDm9qgeTu2US5FTV7qFDx4opWsV.gPFpO9buz3x6', 'Admin',  'Sport',     '0230000000', 'ADMIN'),
+    ('ana.popescu@student.usv.ro', '$2b$12$1WOgqorq4pDOoCDm9qgeTu2US5FTV7qFDx4opWsV.gPFpO9buz3x6', 'Ana',    'Popescu',   '0740000001', 'STUDENT'),
+    ('ion.ionescu@student.usv.ro', '$2b$12$1WOgqorq4pDOoCDm9qgeTu2US5FTV7qFDx4opWsV.gPFpO9buz3x6', 'Ion',    'Ionescu',   '0740000002', 'STUDENT'),
+    ('maria.rusu@student.usv.ro',  '$2b$12$1WOgqorq4pDOoCDm9qgeTu2US5FTV7qFDx4opWsV.gPFpO9buz3x6', 'Maria',  'Rusu',      NULL,         'STUDENT');
 
 INSERT INTO facilities (name, type, description, location, capacity, slot_duration_minutes, is_active) VALUES
     ('Teren fotbal sintetic', 'SPORTS_FIELD', 'Teren cu gazon sintetic, nocturnă', 'Campus Corp A', 22, 60, TRUE),

@@ -30,6 +30,7 @@ VALIDATION_MESSAGES: dict[str, str] = {
     "bool_type": "trebuie să fie true sau false",
     "enum": "valoare invalidă (permise: {expected})",
     "json_invalid": "JSON invalid",
+    "string_pattern_mismatch": "format invalid",
     "model_attributes_type": "corpul cererii trebuie să fie un obiect JSON",
 }
 

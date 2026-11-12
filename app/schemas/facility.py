@@ -3,8 +3,9 @@
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from pydantic.alias_generators import to_camel
+from pydantic import Field, StringConstraints
+
+from app.schemas.base import CamelModel
 
 MAX_DB_INT = 2_147_483_647
 
@@ -15,16 +16,6 @@ class FacilityType(StrEnum):
     SPORTS_FIELD = "SPORTS_FIELD"
     POOL = "POOL"
     GYM = "GYM"
-
-
-class CamelModel(BaseModel):
-    """Base schema that exposes fields in camelCase, as in the OpenAPI spec."""
-
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True,
-    )
 
 
 class FacilityInput(CamelModel):

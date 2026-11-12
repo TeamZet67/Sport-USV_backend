@@ -5,6 +5,8 @@ pydantic==2.14.3
 pydantic-settings==2.16.2
 sqlalchemy==2.1.8
 psycopg[binary]==3.3.8
+bcrypt==5.0.0
+PyJWT==2.15.1
 
 # Development tools
 pytest==9.2.0
