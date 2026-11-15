@@ -7,9 +7,15 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import CurrentUser
+from app.dependencies import AdminUser, CurrentUser
 from app.models.booking import Booking as BookingModel
-from app.schemas.booking import Booking, BookingCreate, BookingStatus
+from app.schemas.booking import (
+    Booking,
+    BookingCreate,
+    BookingStatus,
+    BookingStatusUpdate,
+    BookingUpdate,
+)
 from app.schemas.error import ErrorResponse
 from app.services.booking_service import (
     BookingConflictError,
@@ -111,5 +117,33 @@ def cancel_booking(
     """Cancel an own booking; its status becomes ``CANCELLED``."""
     try:
         service.cancel_booking(user, booking_id)
+    except BOOKING_ERRORS as error:
+        raise _http_error(error) from error
+
+
+@router.put("/{bookingId}", response_model=Booking, responses=ERRORS)
+def update_booking(
+    booking_id: BookingId,
+    data: BookingUpdate,
+    service: Service,
+    _admin: AdminUser,
+) -> BookingModel:
+    """Move a booking to another date or interval (administrators)."""
+    try:
+        return service.update_booking(booking_id, data)
+    except BOOKING_ERRORS as error:
+        raise _http_error(error) from error
+
+
+@router.put("/{bookingId}/status", response_model=Booking, responses=ERRORS)
+def review_booking(
+    booking_id: BookingId,
+    data: BookingStatusUpdate,
+    service: Service,
+    admin: AdminUser,
+) -> BookingModel:
+    """Accept or reject a pending booking (administrators)."""
+    try:
+        return service.review_booking(admin, booking_id, data)
     except BOOKING_ERRORS as error:
         raise _http_error(error) from error

@@ -3,14 +3,21 @@
 from dataclasses import dataclass
 from datetime import date, time
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.booking import Booking
+from app.models.notification import Notification
 from app.models.user import User
 from app.repositories.availability_repository import AvailabilityRepository
 from app.repositories.booking_repository import BookingRepository
-from app.schemas.booking import BookingCreate, BookingStatus
+from app.schemas.booking import (
+    BookingCreate,
+    BookingStatus,
+    BookingStatusUpdate,
+    BookingUpdate,
+)
 from app.schemas.user import UserRole
 from app.services.availability_service import is_in_past
 from app.services.facility_service import FacilityService
@@ -27,6 +34,11 @@ INVALID_INTERVAL_MESSAGE = (
 FORBIDDEN_MESSAGE = "Nu aveți acces la această rezervare."
 CANNOT_CANCEL_MESSAGE = (
     "Rezervarea nu mai poate fi anulată (a trecut sau are alt status)."
+)
+NOT_PENDING_MESSAGE = "Cererea nu mai este în așteptare."
+CANNOT_MODIFY_MESSAGE = "Doar rezervările active pot fi modificate."
+REVIEW_SQL = text(
+    "CALL sp_review_booking(:booking_id, :admin_id, :status, :reason)"
 )
 ACTIVE_STATUSES = frozenset(
     {BookingStatus.PENDING.value, BookingStatus.ACCEPTED.value}
@@ -127,6 +139,63 @@ class BookingService:
             raise BookingConflictError(CANNOT_CANCEL_MESSAGE)
         booking.status = BookingStatus.CANCELLED.value
         self.db.commit()
+
+    def review_booking(
+        self, admin: User, booking_id: int, data: BookingStatusUpdate
+    ) -> Booking:
+        """Accept or reject a pending booking.
+
+        The ``sp_review_booking`` procedure records the reviewer and a
+        database trigger notifies the student.
+        """
+        booking = self._find(booking_id)
+        if booking.status != BookingStatus.PENDING.value:
+            raise BookingConflictError(NOT_PENDING_MESSAGE)
+        try:
+            self.db.execute(
+                REVIEW_SQL,
+                {
+                    "booking_id": booking.id,
+                    "admin_id": admin.id,
+                    "status": data.status.value,
+                    "reason": data.rejection_reason,
+                },
+            )
+            self.db.commit()
+        except DBAPIError as error:
+            self.db.rollback()
+            raise BookingConflictError(NOT_PENDING_MESSAGE) from error
+        self.db.refresh(booking)
+        return booking
+
+    def update_booking(self, booking_id: int, data: BookingUpdate) -> Booking:
+        """Move an active booking to another date or interval."""
+        booking = self._find(booking_id)
+        if booking.status not in ACTIVE_STATUSES:
+            raise BookingConflictError(CANNOT_MODIFY_MESSAGE)
+        self._check_interval(
+            booking.facility_id,
+            data.booking_date,
+            data.start_time,
+            data.end_time,
+        )
+        booking.booking_date = data.booking_date
+        booking.start_time = data.start_time
+        booking.end_time = data.end_time
+        booking.notes = data.notes
+        self.db.add(
+            Notification(
+                user_id=booking.user_id,
+                booking_id=booking.id,
+                type="BOOKING_MODIFIED",
+                message=(
+                    f"Rezervarea pentru {booking.facility_name} a fost mutată"
+                    f" pe {data.booking_date:%d.%m.%Y},"
+                    f" {data.start_time:%H:%M}-{data.end_time:%H:%M}."
+                ),
+            )
+        )
+        return self._save(booking)
 
     def _find(self, booking_id: int) -> Booking:
         booking = self.repository.find_by_id(booking_id)
