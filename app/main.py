@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_exception_handlers
-from app.routers import auth, facilities, schedules, users
+from app.routers import auth, availability, facilities, schedules, users
 
 API_PREFIX = "/api/v1"
 
@@ -24,6 +24,7 @@ app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(facilities.router, prefix=API_PREFIX)
 app.include_router(schedules.router, prefix=API_PREFIX)
+app.include_router(availability.router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["Health"])
