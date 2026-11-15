@@ -171,6 +171,46 @@ curl -X PUT http://localhost:8000/api/v1/facilities/5 \
 curl -X DELETE http://localhost:8000/api/v1/facilities/5 \n  -H "Authorization: Bearer $TOKEN"
 ```
 
+## API – program, disponibilitate, rezervări, notificări
+
+| Metodă | Rută                                         | Acces        | Răspuns                     |
+|--------|----------------------------------------------|--------------|-----------------------------|
+| GET    | `/facilities/{facilityId}/schedules`         | public       | 200, 404                    |
+| PUT    | `/facilities/{facilityId}/schedules`         | ADMIN        | 200, 400, 404               |
+| GET    | `/facilities/{facilityId}/availability?date=`| public       | 200, 400, 404               |
+| GET    | `/bookings?status=&facilityId=&from=&to=`    | autentificat | 200                         |
+| POST   | `/bookings`                                  | autentificat | 201, 400, 404, 409          |
+| GET    | `/bookings/{bookingId}`                      | autentificat | 200, 403, 404               |
+| DELETE | `/bookings/{bookingId}`                      | proprietar   | 204, 403, 404, 409          |
+| PUT    | `/bookings/{bookingId}`                      | ADMIN        | 200, 400, 404, 409          |
+| PUT    | `/bookings/{bookingId}/status`               | ADMIN        | 200, 400, 404, 409          |
+| GET    | `/notifications?unread=`                     | autentificat | 200                         |
+| PUT    | `/notifications/{notificationId}`            | proprietar   | 200, 404                    |
+
+- **Program:** `PUT` înlocuiește tot programul săptămânal
+  (`[{"dayOfWeek": 1, "openTime": "08:00", "closeTime": "20:00"}]`,
+  1 = luni … 7 = duminică); ora de închidere trebuie să fie după cea de
+  deschidere, iar fiecare zi apare o singură dată.
+- **Disponibilitate:** intervalele se calculează cu funcția
+  `fn_get_availability`; intervalele trecute apar ca ocupate. Dacă ziua nu
+  are niciun interval liber, `suggestedDates` conține următoarele (maxim 3)
+  zile cu locuri libere.
+- **Rezervare:** se creează cu statusul `PENDING`; intervalul trebuie să
+  înceapă și să se termine la limitele sloturilor din program și să nu fie
+  în trecut (**400**). Un interval deja ocupat returnează **409**.
+- **Listare:** studentul primește doar rezervările proprii, administratorul
+  pe toate (ex. `?status=PENDING` pentru dashboard).
+- **Anulare:** doar proprietarul, doar pentru rezervări `PENDING` /
+  `ACCEPTED` care nu au început (altfel **409**); statusul devine
+  `CANCELLED`.
+- **Acceptare / respingere:** `{"status": "ACCEPTED"}` sau
+  `{"status": "REJECTED", "rejectionReason": "..."}` (motiv obligatoriu);
+  folosește procedura `sp_review_booking`, iar trigger-ul creează
+  notificarea pentru student.
+- **Modificare:** administratorul mută rezervarea
+  (`bookingDate`, `startTime`, `endTime`, `notes`); studentul primește o
+  notificare `BOOKING_MODIFIED`.
+
 ## Structura proiectului
 
 ```
