@@ -25,6 +25,12 @@ INVALID_INTERVAL_MESSAGE = (
     "Intervalul ales nu corespunde programului facilității."
 )
 FORBIDDEN_MESSAGE = "Nu aveți acces la această rezervare."
+CANNOT_CANCEL_MESSAGE = (
+    "Rezervarea nu mai poate fi anulată (a trecut sau are alt status)."
+)
+ACTIVE_STATUSES = frozenset(
+    {BookingStatus.PENDING.value, BookingStatus.ACCEPTED.value}
+)
 
 
 class BookingNotFoundError(Exception):
@@ -109,6 +115,18 @@ class BookingService:
             notes=data.notes,
         )
         return self._save(booking)
+
+    def cancel_booking(self, user: User, booking_id: int) -> None:
+        """Cancel an own upcoming booking and free its interval."""
+        booking = self._find(booking_id)
+        if booking.user_id != user.id:
+            raise BookingForbiddenError(FORBIDDEN_MESSAGE)
+        if booking.status not in ACTIVE_STATUSES or is_in_past(
+            booking.booking_date, booking.start_time
+        ):
+            raise BookingConflictError(CANNOT_CANCEL_MESSAGE)
+        booking.status = BookingStatus.CANCELLED.value
+        self.db.commit()
 
     def _find(self, booking_id: int) -> Booking:
         booking = self.repository.find_by_id(booking_id)

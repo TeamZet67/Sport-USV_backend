@@ -100,3 +100,16 @@ def get_booking(
         return service.get_booking(user, booking_id)
     except BOOKING_ERRORS as error:
         raise _http_error(error) from error
+
+
+@router.delete(
+    "/{bookingId}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS
+)
+def cancel_booking(
+    booking_id: BookingId, user: CurrentUser, service: Service
+) -> None:
+    """Cancel an own booking; its status becomes ``CANCELLED``."""
+    try:
+        service.cancel_booking(user, booking_id)
+    except BOOKING_ERRORS as error:
+        raise _http_error(error) from error
