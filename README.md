@@ -67,20 +67,25 @@ pytest
 ## API – autentificare
 
 Autentificarea folosește JWT (PyJWT, HS256), iar parolele sunt salvate doar
-ca hash bcrypt. Token-ul se trimite în antetul
-`Authorization: Bearer <accessToken>`.
+ca hash bcrypt. La login, token-ul este setat într-un cookie `HttpOnly`
+(`sportUsv_access_token`, `SameSite=Strict`), pe care JavaScript-ul din
+frontend nu îl poate citi. Astfel, o vulnerabilitate XSS nu poate fura
+token-ul. Clienții care nu sunt browsere (Swagger UI, scripturi, teste) pot
+trimite în continuare antetul `Authorization: Bearer <token>`.
 
 | Metodă | Rută              | Acces          | Răspuns                               |
 |--------|-------------------|----------------|---------------------------------------|
 | POST   | `/auth/register`  | public         | 201 `User`, 400, 409 (email existent) |
 | POST   | `/auth/login`     | public         | 200 `AuthResponse`, 400, 401          |
+| POST   | `/auth/logout`    | public         | 204 (șterge cookie-ul)                |
 | GET    | `/users/me`       | autentificat   | 200 `User`, 401                       |
 
 - La înregistrare se acceptă doar adrese `@usv.ro` / `@student.usv.ro`,
   parola are minim 8 caractere (maxim 72 de octeți, limita bcrypt), iar
   contul primește mereu rolul `STUDENT`.
-- `AuthResponse`: `accessToken`, `tokenType` (`Bearer`), `expiresIn`
-  (secunde), `user`.
+- `AuthResponse`: `tokenType` (`Bearer`), `expiresIn` (secunde), `user`.
+  Token-ul nu mai apare în corpul răspunsului, ci doar în cookie.
+- În producție (HTTPS) setați `AUTH_COOKIE_SECURE=true`.
 - Rolul se citește din baza de date la fiecare cerere, deci schimbarea
   rolului sau ștergerea contului are efect imediat.
 

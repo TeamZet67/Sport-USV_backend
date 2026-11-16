@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables and ``.env``."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -23,6 +24,14 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-only-secret-key-change-me-0123456789abcdef"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    # The JWT travels in an HttpOnly cookie so frontend JavaScript (and any
+    # XSS payload) cannot read it.
+    auth_cookie_name: str = "sportUsv_access_token"
+    # Must be true in production (HTTPS); false only for local http.
+    auth_cookie_secure: bool = False
+    # "strict" keeps the cookie off cross-site requests (CSRF protection).
+    # Use "none" (with secure=true) only if the frontend is on another site.
+    auth_cookie_samesite: Literal["strict", "lax", "none"] = "strict"
 
     @property
     def cors_origin_list(self) -> list[str]:

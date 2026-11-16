@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -32,20 +33,29 @@ def _unauthorized(message: str) -> HTTPException:
 
 
 def get_current_user(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
     ],
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """Return the user identified by the ``Authorization: Bearer`` token.
+    """Return the user identified by the access token.
+
+    The browser frontend sends the token in an HttpOnly cookie; other API
+    clients (Swagger UI, tests, scripts) may use ``Authorization: Bearer``.
 
     The user is loaded from the database on every request, so deleted
     accounts and role changes take effect immediately.
     """
-    if credentials is None:
+    token = (
+        credentials.credentials
+        if credentials is not None
+        else request.cookies.get(get_settings().auth_cookie_name)
+    )
+    if not token:
         raise _unauthorized(NOT_AUTHENTICATED_MESSAGE)
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token)
     except InvalidTokenError as error:
         raise _unauthorized(INVALID_TOKEN_MESSAGE) from error
     user = UserRepository(db).find_by_id(payload.user_id)

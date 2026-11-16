@@ -84,9 +84,12 @@ class LoginRequest(CamelModel):
 
 
 class AuthResponse(CamelModel):
-    """Access token issued after a successful login."""
+    """Result of a successful login.
 
-    access_token: str
+    The JWT itself is not in the body: it is set as an HttpOnly cookie so
+    that scripts in the browser cannot read it.
+    """
+
     token_type: str = TOKEN_TYPE
     expires_in: int
     user: User
