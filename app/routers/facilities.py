@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.dependencies import require_admin
 from app.models.facility import Facility as FacilityModel
 from app.schemas.error import ErrorResponse
 from app.schemas.facility import Facility, FacilityInput, FacilityType
@@ -20,6 +21,11 @@ router = APIRouter(prefix="/facilities", tags=["Facilities"])
 NOT_FOUND = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}}
 BAD_REQUEST = {status.HTTP_400_BAD_REQUEST: {"model": ErrorResponse}}
 CONFLICT = {status.HTTP_409_CONFLICT: {"model": ErrorResponse}}
+ADMIN_ONLY = {
+    status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse},
+    status.HTTP_403_FORBIDDEN: {"model": ErrorResponse},
+}
+ADMIN_DEPENDENCIES = [Depends(require_admin)]
 
 FacilityId = Annotated[int, Path(alias="facilityId")]
 
@@ -61,7 +67,8 @@ def get_facility(facility_id: FacilityId, service: Service) -> FacilityModel:
     "",
     response_model=Facility,
     status_code=status.HTTP_201_CREATED,
-    responses=BAD_REQUEST,
+    responses={**BAD_REQUEST, **ADMIN_ONLY},
+    dependencies=ADMIN_DEPENDENCIES,
 )
 def create_facility(data: FacilityInput, service: Service) -> FacilityModel:
     """Create a new facility."""
@@ -71,7 +78,8 @@ def create_facility(data: FacilityInput, service: Service) -> FacilityModel:
 @router.put(
     "/{facilityId}",
     response_model=Facility,
-    responses={**BAD_REQUEST, **NOT_FOUND},
+    responses={**BAD_REQUEST, **NOT_FOUND, **ADMIN_ONLY},
+    dependencies=ADMIN_DEPENDENCIES,
 )
 def update_facility(
     facility_id: FacilityId, data: FacilityInput, service: Service
@@ -86,7 +94,8 @@ def update_facility(
 @router.delete(
     "/{facilityId}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={**NOT_FOUND, **CONFLICT},
+    responses={**NOT_FOUND, **CONFLICT, **ADMIN_ONLY},
+    dependencies=ADMIN_DEPENDENCIES,
 )
 def delete_facility(facility_id: FacilityId, service: Service) -> None:
     """Delete a facility that has no bookings."""

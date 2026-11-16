@@ -30,6 +30,10 @@ VALIDATION_MESSAGES: dict[str, str] = {
     "bool_type": "trebuie să fie true sau false",
     "enum": "valoare invalidă (permise: {expected})",
     "json_invalid": "JSON invalid",
+    "string_pattern_mismatch": "format invalid",
+    "date_parsing": "trebuie să fie o dată validă (AAAA-LL-ZZ)",
+    "date_from_datetime_parsing": "trebuie să fie o dată validă (AAAA-LL-ZZ)",
+    "time_parsing": "trebuie să fie o oră validă (HH:MM)",
     "model_attributes_type": "corpul cererii trebuie să fie un obiect JSON",
 }
 

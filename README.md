@@ -64,6 +64,46 @@ de test nu rămân în bază.
 pytest
 ```
 
+## API – autentificare
+
+Autentificarea folosește JWT (PyJWT, HS256), iar parolele sunt salvate doar
+ca hash bcrypt. Token-ul se trimite în antetul
+`Authorization: Bearer <accessToken>`.
+
+| Metodă | Rută              | Acces          | Răspuns                               |
+|--------|-------------------|----------------|---------------------------------------|
+| POST   | `/auth/register`  | public         | 201 `User`, 400, 409 (email existent) |
+| POST   | `/auth/login`     | public         | 200 `AuthResponse`, 400, 401          |
+| GET    | `/users/me`       | autentificat   | 200 `User`, 401                       |
+
+- La înregistrare se acceptă doar adrese `@usv.ro` / `@student.usv.ro`,
+  parola are minim 8 caractere (maxim 72 de octeți, limita bcrypt), iar
+  contul primește mereu rolul `STUDENT`.
+- `AuthResponse`: `accessToken`, `tokenType` (`Bearer`), `expiresIn`
+  (secunde), `user`.
+- Rolul se citește din baza de date la fiecare cerere, deci schimbarea
+  rolului sau ștergerea contului are efect imediat.
+
+**Acces pe roluri:** `GET /facilities` și `GET /facilities/{id}` sunt
+publice; `POST`, `PUT`, `DELETE` pe facilități cer rolul `ADMIN`
+(**401** fără token / token invalid sau expirat, **403** pentru alt rol).
+
+Conturi de test (din `init/02-seed.sql`), toate cu parola `Parola123!`:
+`admin.sport@usv.ro` (ADMIN), `ana.popescu@student.usv.ro`,
+`ion.ionescu@student.usv.ro`, `maria.rusu@student.usv.ro` (STUDENT).
+
+Dacă volumul bazei de date a fost creat înainte de această versiune
+(hash-uri placeholder), actualizați parolele conturilor de test:
+
+```bash
+docker exec -it sport_management_usv_db psql -U usv_admin -d sport_management_usv   -c "UPDATE users SET password_hash = '$2b$12$1WOgqorq4pDOoCDm9qgeTu2US5FTV7qFDx4opWsV.gPFpO9buz3x6' WHERE password_hash LIKE '%placeholder%';"
+```
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/login   -H 'Content-Type: application/json'   -d '{"email":"admin.sport@usv.ro","password":"Parola123!"}'
+curl http://localhost:8000/api/v1/users/me -H "Authorization: Bearer $TOKEN"
+```
+
 ## API – facilități
 
 Prefix: `/api/v1`. Corpurile JSON folosesc camelCase, conform specificației
@@ -128,8 +168,48 @@ curl -X POST http://localhost:8000/api/v1/facilities \
 curl -X PUT http://localhost:8000/api/v1/facilities/5 \
   -H 'Content-Type: application/json' \
   -d '{"name":"Teren baschet","type":"SPORTS_FIELD","capacity":12,"slotDurationMinutes":90,"isActive":false}'
-curl -X DELETE http://localhost:8000/api/v1/facilities/5
+curl -X DELETE http://localhost:8000/api/v1/facilities/5 \n  -H "Authorization: Bearer $TOKEN"
 ```
+
+## API – program, disponibilitate, rezervări, notificări
+
+| Metodă | Rută                                         | Acces        | Răspuns                     |
+|--------|----------------------------------------------|--------------|-----------------------------|
+| GET    | `/facilities/{facilityId}/schedules`         | public       | 200, 404                    |
+| PUT    | `/facilities/{facilityId}/schedules`         | ADMIN        | 200, 400, 404               |
+| GET    | `/facilities/{facilityId}/availability?date=`| public       | 200, 400, 404               |
+| GET    | `/bookings?status=&facilityId=&from=&to=`    | autentificat | 200                         |
+| POST   | `/bookings`                                  | autentificat | 201, 400, 404, 409          |
+| GET    | `/bookings/{bookingId}`                      | autentificat | 200, 403, 404               |
+| DELETE | `/bookings/{bookingId}`                      | proprietar   | 204, 403, 404, 409          |
+| PUT    | `/bookings/{bookingId}`                      | ADMIN        | 200, 400, 404, 409          |
+| PUT    | `/bookings/{bookingId}/status`               | ADMIN        | 200, 400, 404, 409          |
+| GET    | `/notifications?unread=`                     | autentificat | 200                         |
+| PUT    | `/notifications/{notificationId}`            | proprietar   | 200, 404                    |
+
+- **Program:** `PUT` înlocuiește tot programul săptămânal
+  (`[{"dayOfWeek": 1, "openTime": "08:00", "closeTime": "20:00"}]`,
+  1 = luni … 7 = duminică); ora de închidere trebuie să fie după cea de
+  deschidere, iar fiecare zi apare o singură dată.
+- **Disponibilitate:** intervalele se calculează cu funcția
+  `fn_get_availability`; intervalele trecute apar ca ocupate. Dacă ziua nu
+  are niciun interval liber, `suggestedDates` conține următoarele (maxim 3)
+  zile cu locuri libere.
+- **Rezervare:** se creează cu statusul `PENDING`; intervalul trebuie să
+  înceapă și să se termine la limitele sloturilor din program și să nu fie
+  în trecut (**400**). Un interval deja ocupat returnează **409**.
+- **Listare:** studentul primește doar rezervările proprii, administratorul
+  pe toate (ex. `?status=PENDING` pentru dashboard).
+- **Anulare:** doar proprietarul, doar pentru rezervări `PENDING` /
+  `ACCEPTED` care nu au început (altfel **409**); statusul devine
+  `CANCELLED`.
+- **Acceptare / respingere:** `{"status": "ACCEPTED"}` sau
+  `{"status": "REJECTED", "rejectionReason": "..."}` (motiv obligatoriu);
+  folosește procedura `sp_review_booking`, iar trigger-ul creează
+  notificarea pentru student.
+- **Modificare:** administratorul mută rezervarea
+  (`bookingDate`, `startTime`, `endTime`, `notes`); studentul primește o
+  notificare `BOOKING_MODIFIED`.
 
 ## Structura proiectului
 
@@ -137,6 +217,8 @@ curl -X DELETE http://localhost:8000/api/v1/facilities/5
 app/
   main.py                 aplicația FastAPI, CORS, handler-e, routere
   config.py               setări citite din .env
+  security.py             hash bcrypt și token-uri JWT
+  dependencies.py         utilizatorul curent și verificarea rolului
   database.py             engine, SessionLocal, get_db
   errors.py               handler-e pentru formatul Error
   models/                 modele SQLAlchemy
@@ -149,4 +231,6 @@ init/                     schema și datele de test PostgreSQL
 ```
 
 Variabile din `.env`: `DATABASE_URL`, `CORS_ORIGINS` (originile permise,
-separate prin virgulă; implicit `http://localhost:5173`).
+separate prin virgulă; implicit `http://localhost:5173`), `JWT_SECRET_KEY`
+(cheia de semnare a token-urilor – obligatoriu de schimbat în producție),
+`ACCESS_TOKEN_EXPIRE_MINUTES` (implicit 60).

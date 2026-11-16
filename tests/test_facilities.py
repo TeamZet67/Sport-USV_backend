@@ -3,11 +3,20 @@
 from datetime import date, timedelta
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 BASE_URL = "/api/v1/facilities"
+
+
+@pytest.fixture
+def client(client: TestClient, admin_headers: dict[str, str]) -> TestClient:
+    """Run the facility tests as an administrator."""
+    client.headers.update(admin_headers)
+    return client
+
 
 VALID_FACILITY: dict[str, Any] = {
     "name": "Sală de test",
