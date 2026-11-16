@@ -2,9 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models.user import User as UserModel
 from app.schemas.error import ErrorResponse
@@ -54,8 +55,10 @@ def register(data: RegisterRequest, service: Service) -> UserModel:
         status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse},
     },
 )
-def login(data: LoginRequest, service: Service) -> AuthResponse:
-    """Check the credentials and return a JWT access token."""
+def login(
+    data: LoginRequest, service: Service, response: Response
+) -> AuthResponse:
+    """Check the credentials and set the JWT as an HttpOnly cookie."""
     try:
         token, expires_in, user = service.login(data)
     except InvalidCredentialsError as error:
@@ -64,8 +67,30 @@ def login(data: LoginRequest, service: Service) -> AuthResponse:
             detail=str(error),
             headers={"WWW-Authenticate": TOKEN_TYPE},
         ) from error
+    settings = get_settings()
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=token,
+        max_age=expires_in,
+        path="/",
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite=settings.auth_cookie_samesite,
+    )
     return AuthResponse(
-        access_token=token,
         expires_in=expires_in,
         user=User.model_validate(user),
+    )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response) -> None:
+    """Delete the auth cookie (scripts cannot remove an HttpOnly cookie)."""
+    settings = get_settings()
+    response.delete_cookie(
+        key=settings.auth_cookie_name,
+        path="/",
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite=settings.auth_cookie_samesite,
     )

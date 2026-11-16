@@ -17,6 +17,7 @@ from tests.conftest import TEST_PASSWORD, bearer
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
+LOGOUT_URL = "/api/v1/auth/logout"
 ME_URL = "/api/v1/users/me"
 FACILITIES_URL = "/api/v1/facilities"
 
@@ -156,10 +157,10 @@ def test_register_duplicate_email_returns_409(
 # ---------------------------------------------------------------- login
 
 
-def test_login_returns_token_and_user(
+def test_login_sets_httponly_cookie_and_returns_user(
     client: TestClient, make_user: Callable[..., User]
 ) -> None:
-    """Valid credentials return a JWT that identifies the user."""
+    """Valid credentials set an HttpOnly JWT cookie; the body has no token."""
     user = make_user(email="pytest.login@student.usv.ro")
     response = client.post(
         LOGIN_URL,
@@ -175,8 +176,14 @@ def test_login_returns_token_and_user(
     assert body["user"]["id"] == user.id
     assert body["user"]["role"] == "STUDENT"
 
+    assert "accessToken" not in body
+
+    cookie_name = get_settings().auth_cookie_name
+    set_cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in set_cookie
+    assert "samesite=strict" in set_cookie
     claims = jwt.decode(
-        body["accessToken"],
+        response.cookies[cookie_name],
         get_settings().jwt_secret_key,
         algorithms=[get_settings().jwt_algorithm],
     )
@@ -239,6 +246,40 @@ def test_me_returns_current_user(
     assert body["id"] == user.id
     assert body["email"] == "pytest.me@usv.ro"
     assert body["role"] == "ADMIN"
+
+
+def test_me_with_cookie_returns_current_user(
+    client: TestClient, make_user: Callable[..., User]
+) -> None:
+    """The cookie set at login authenticates later requests."""
+    user = make_user(email="pytest.cookie@student.usv.ro")
+    login = client.post(
+        LOGIN_URL, json={"email": user.email, "password": TEST_PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    response = client.get(ME_URL)
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == user.id
+
+
+def test_logout_clears_cookie(
+    client: TestClient, make_user: Callable[..., User]
+) -> None:
+    """After logout the cookie is gone and ``/users/me`` returns 401."""
+    user = make_user()
+    client.post(
+        LOGIN_URL, json={"email": user.email, "password": TEST_PASSWORD}
+    )
+    response = client.post(LOGOUT_URL)
+    assert response.status_code == 204
+    assert get_settings().auth_cookie_name not in client.cookies
+    _assert_error(client.get(ME_URL), 401)
+
+
+def test_me_with_garbage_cookie_returns_401(client: TestClient) -> None:
+    """A malformed token in the cookie is rejected."""
+    client.cookies.set(get_settings().auth_cookie_name, "nu.este.jwt")
+    _assert_error(client.get(ME_URL), 401)
 
 
 def test_me_without_token_returns_401(client: TestClient) -> None:

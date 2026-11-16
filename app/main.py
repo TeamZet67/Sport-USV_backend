@@ -24,6 +24,8 @@ app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    # Lets the browser send the auth cookie from the allowed origins.
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
