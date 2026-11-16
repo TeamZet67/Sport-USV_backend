@@ -173,7 +173,7 @@ curl -X POST http://localhost:8000/api/v1/facilities \
 curl -X PUT http://localhost:8000/api/v1/facilities/5 \
   -H 'Content-Type: application/json' \
   -d '{"name":"Teren baschet","type":"SPORTS_FIELD","capacity":12,"slotDurationMinutes":90,"isActive":false}'
-curl -X DELETE http://localhost:8000/api/v1/facilities/5 \n  -H "Authorization: Bearer $TOKEN"
+curl -X DELETE http://localhost:8000/api/v1/facilities/5 -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Structura proiectului
