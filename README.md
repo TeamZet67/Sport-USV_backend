@@ -30,6 +30,26 @@ docker exec -it sport_management_usv_db psql -U usv_admin \
   -d sport_management_usv -c "SELECT * FROM facilities ORDER BY id;"
 ```
 
+## Instalare la beneficiar (fără date de test)
+
+Pentru producție baza de date pornește doar cu facilitățile și programul
+lor (`init/prod/02-production-data.sql`): fără utilizatori, rezervări sau
+notificări de test. Pe un volum nou:
+
+```bash
+cp .env.example .env
+# în .env: SEED_FILE=./init/prod/02-production-data.sql
+#          JWT_SECRET_KEY=<cheie nouă>, AUTH_COOKIE_SECURE=true (HTTPS)
+docker compose down -v   # doar dacă a existat deja un volum cu date de test
+docker compose up -d
+python -m scripts.create_admin --email admin.sport@usv.ro \
+  --first-name Admin --last-name Sport
+```
+
+`create_admin` cere parola de două ori (sau o citește din `ADMIN_PASSWORD`)
+și creează contul de administrator; rulat din nou pentru același email,
+resetează parola. Studenții își creează singuri conturile din aplicație.
+
 ## Instalare și pornire
 
 ```bash
