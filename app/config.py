@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-only-secret-key-change-me-0123456789abcdef"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    # Failed logins allowed per email + IP in the window, then 429 (KAN-58).
+    login_max_failures: int = 5
+    login_window_seconds: int = 300
     # The JWT travels in an HttpOnly cookie so frontend JavaScript (and any
     # XSS payload) cannot read it.
     auth_cookie_name: str = "sportUsv_access_token"
