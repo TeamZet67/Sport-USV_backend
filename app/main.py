@@ -12,6 +12,7 @@ from app.routers import (
     facilities,
     notifications,
     schedules,
+    stats,
     users,
 )
 from app.security_headers import SecurityHeadersMiddleware
@@ -39,6 +40,7 @@ app.include_router(schedules.router, prefix=API_PREFIX)
 app.include_router(availability.router, prefix=API_PREFIX)
 app.include_router(bookings.router, prefix=API_PREFIX)
 app.include_router(notifications.router, prefix=API_PREFIX)
+app.include_router(stats.router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["Health"])
