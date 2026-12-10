@@ -20,6 +20,13 @@ class Settings(BaseSettings):
         "postgresql+psycopg://usv_admin:usv_dev_pass"
         "@localhost:5432/sport_management_usv"
     )
+    # Sync endpoints run in AnyIO's threadpool (40 threads). The pool must
+    # hold at least that many connections: otherwise every thread can end
+    # up waiting for a connection that only a busy thread can release
+    # (KAN-57).
+    db_pool_size: int = 20
+    db_max_overflow: int = 30
+    db_pool_timeout_seconds: int = 10
     cors_origins: str = "http://localhost:5173"
     jwt_secret_key: str = "dev-only-secret-key-change-me-0123456789abcdef"
     jwt_algorithm: str = "HS256"
