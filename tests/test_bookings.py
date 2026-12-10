@@ -53,6 +53,7 @@ def test_create_booking_is_pending(
     booking = _book(client, student_headers, facility)
     assert booking["status"] == "PENDING"
     assert booking["facilityName"] == "Teren pytest"
+    assert booking["studentEmail"].endswith("@student.usv.ro")
     assert booking["startTime"] == "09:00"
 
     availability = client.get(
