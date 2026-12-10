@@ -80,6 +80,7 @@ class Booking(CamelModel):
     id: int
     user_id: int
     student_name: str
+    student_email: str
     facility_id: int
     facility_name: str
     booking_date: date

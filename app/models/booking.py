@@ -54,3 +54,8 @@ class Booking(Base):
     def student_name(self) -> str:
         """Return the full name of the student who made the booking."""
         return f"{self.user.first_name} {self.user.last_name}"
+
+    @property
+    def student_email(self) -> str:
+        """Return the email of the student who made the booking."""
+        return self.user.email
