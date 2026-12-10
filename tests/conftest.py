@@ -10,15 +10,21 @@ from app.database import engine, get_db
 from app.main import app
 from app.models.user import User
 from app.rate_limit import login_limiter
-from app.security import create_access_token, hash_password
+from app.security import (
+    create_access_token,
+    hash_password,
+    revoked_tokens,
+)
 
 
 @pytest.fixture(autouse=True)
 def _reset_login_limiter() -> Iterator[None]:
-    """Start every test with no recorded failed logins."""
+    """Start every test with no failed logins and no revoked tokens."""
     login_limiter.reset_all()
+    revoked_tokens.clear()
     yield
     login_limiter.reset_all()
+    revoked_tokens.clear()
 
 
 @pytest.fixture

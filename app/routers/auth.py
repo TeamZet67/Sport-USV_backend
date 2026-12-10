@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.dependencies import RequestToken
 from app.models.user import User as UserModel
 from app.rate_limit import (
     login_key,
@@ -22,7 +23,7 @@ from app.rate_limit import (
 )
 from app.schemas.error import ErrorResponse
 from app.schemas.user import AuthResponse, LoginRequest, RegisterRequest, User
-from app.security import TOKEN_TYPE
+from app.security import TOKEN_TYPE, revoke_access_token
 from app.services.auth_service import (
     AuthService,
     EmailAlreadyRegisteredError,
@@ -116,8 +117,14 @@ def login(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response) -> None:
-    """Delete the auth cookie (scripts cannot remove an HttpOnly cookie)."""
+def logout(response: Response, token: RequestToken) -> None:
+    """Revoke the current token and delete the auth cookie.
+
+    Scripts cannot remove an HttpOnly cookie, so the server deletes it. The
+    token itself is revoked too, so a copy of it stops working (KAN-59).
+    """
+    if token:
+        revoke_access_token(token)
     settings = get_settings()
     response.delete_cookie(
         key=settings.auth_cookie_name,
