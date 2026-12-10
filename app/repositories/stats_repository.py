@@ -27,6 +27,23 @@ class StatusTotals:
     hours: float
 
 
+@dataclass(frozen=True)
+class ExportRow:
+    """One booking as written to the CSV export."""
+
+    id: int
+    facility: str
+    student: str
+    email: str
+    booking_date: dt.date
+    start_time: dt.time
+    end_time: dt.time
+    status: str
+    rejection_reason: str | None
+    notes: str | None
+    created_at: dt.datetime
+
+
 class StatsRepository:
     """Read-only aggregate queries over facilities, schedules and bookings."""
 
@@ -103,3 +120,22 @@ class StatsRepository:
             {"start": start, "end": end},
         )
         return dict(rows.all())
+
+    def export_rows(self, start: dt.date, end: dt.date) -> list[ExportRow]:
+        """Return the bookings of the period with facility and student."""
+        rows = self.db.execute(
+            text(
+                """
+                SELECT b.id, f.name, u.first_name || ' ' || u.last_name,
+                       u.email, b.booking_date, b.start_time, b.end_time,
+                       b.status, b.rejection_reason, b.notes, b.created_at
+                FROM bookings b
+                JOIN facilities f ON f.id = b.facility_id
+                JOIN users u ON u.id = b.user_id
+                WHERE b.booking_date BETWEEN :start AND :end
+                ORDER BY b.booking_date, b.start_time, f.name, b.id
+                """
+            ),
+            {"start": start, "end": end},
+        )
+        return [ExportRow(*row) for row in rows]

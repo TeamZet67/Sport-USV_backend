@@ -1,4 +1,4 @@
-"""Tests for the administrator statistics (KAN-61)."""
+"""Tests for the administrator statistics (KAN-61, KAN-62)."""
 
 import datetime as dt
 from typing import Any
@@ -12,6 +12,7 @@ from app.services.stats_service import InvalidPeriodError, resolve_period
 from tests.factories import create_facility, future_monday
 
 OCCUPANCY_URL = "/api/v1/stats/occupancy"
+CSV_URL = "/api/v1/stats/bookings.csv"
 BOOKINGS_URL = "/api/v1/bookings"
 
 # A week far from the seed data and from other tests.
@@ -59,7 +60,9 @@ def week_of_bookings(
     """One booking of each status on Monday 08:00-12:00."""
     rejected = _book(client, student_headers, facility, "08:00")
     _book(client, student_headers, facility, "09:00")
-    accepted = _book(client, student_headers, facility, "10:00")
+    accepted = _book(
+        client, student_headers, facility, "10:00", notes="=SUM(A1:A9)"
+    )
     cancelled = _book(client, student_headers, facility, "11:00")
     review = f"{BOOKINGS_URL}/{{}}/status"
     client.put(
@@ -129,7 +132,7 @@ def test_invalid_period_is_rejected(
     message: str,
 ) -> None:
     """An inverted or too long period gets 400 with a clear message."""
-    for url in (OCCUPANCY_URL,):
+    for url in (OCCUPANCY_URL, CSV_URL):
         response = client.get(url, params=params, headers=admin_headers)
         assert response.status_code == 400
         assert message in response.json()["message"]
@@ -139,9 +142,37 @@ def test_stats_are_admin_only(
     client: TestClient, student_headers: dict[str, str]
 ) -> None:
     """Students get 403 and anonymous callers 401."""
-    for url in (OCCUPANCY_URL,):
+    for url in (OCCUPANCY_URL, CSV_URL):
         assert client.get(url, headers=student_headers).status_code == 403
         assert client.get(url).status_code == 401
+
+
+@pytest.mark.usefixtures("week_of_bookings")
+def test_csv_export(
+    client: TestClient, facility: Facility, admin_headers: dict[str, str]
+) -> None:
+    """The export opens in Excel and cannot run formulas."""
+    response = client.get(CSV_URL, params=WEEK, headers=admin_headers)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="rezervari_{MONDAY}_{SUNDAY}.csv"'
+    )
+    body = response.content.decode("utf-8")
+    assert body.startswith("﻿ID;Facilitate;Student;Email;Data")
+    lines = body.lstrip("﻿").strip().split("\r\n")
+    rows = [line.split(";") for line in lines[1:]]
+    assert len(rows) == 4
+    assert [r[5] for r in rows] == ["08:00", "09:00", "10:00", "11:00"]
+    assert [r[7] for r in rows] == [
+        "Respinsă",
+        "În așteptare",
+        "Acceptată",
+        "Anulată",
+    ]
+    assert rows[0][8] == "Competiție"
+    assert rows[2][9] == "'=SUM(A1:A9)"
+    assert all(r[1] == facility.name for r in rows)
 
 
 def test_default_period_is_last_30_days() -> None:

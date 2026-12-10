@@ -1,6 +1,8 @@
-"""Administrator statistics: occupancy report."""
+"""Administrator statistics: occupancy report and CSV export."""
 
+import csv
 import datetime as dt
+import io
 
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,27 @@ MAX_PERIOD_DAYS = 366
 DEFAULT_PERIOD_DAYS = 30
 # Bookings that occupy their slot.
 ACTIVE_STATUSES = ("PENDING", "ACCEPTED")
-STATUSES = ("PENDING", "ACCEPTED", "REJECTED", "CANCELLED")
+STATUS_LABELS = {
+    "PENDING": "În așteptare",
+    "ACCEPTED": "Acceptată",
+    "REJECTED": "Respinsă",
+    "CANCELLED": "Anulată",
+}
+CSV_HEADER = (
+    "ID",
+    "Facilitate",
+    "Student",
+    "Email",
+    "Data",
+    "Ora început",
+    "Ora sfârșit",
+    "Status",
+    "Motivul respingerii",
+    "Observații",
+    "Creată la",
+)
+# A cell starting with one of these runs as a formula in Excel.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
 class InvalidPeriodError(Exception):
@@ -51,6 +73,12 @@ def resolve_period(
 
 def _percent(part: float, whole: float) -> float:
     return round(100 * part / whole, 1) if whole else 0.0
+
+
+def _neutralise(value: object) -> str:
+    """Return a CSV cell that Excel will not run as a formula."""
+    cell = "" if value is None else str(value)
+    return f"'{cell}" if cell.startswith(FORMULA_PREFIXES) else cell
 
 
 class StatsService:
@@ -105,7 +133,7 @@ class StatsService:
                     status.lower(): sum(
                         r.count for r in totals if r.status == status
                     )
-                    for status in STATUSES
+                    for status in STATUS_LABELS
                 }
             ),
             facilities=facilities,
@@ -114,3 +142,30 @@ class StatsService:
                 for hour in range(24)
             ],
         )
+
+    def bookings_csv(self, start: dt.date, end: dt.date) -> str:
+        """Return the bookings of the period as CSV for Excel.
+
+        UTF-8 with a byte order mark and ``;`` as separator, so Excel opens
+        it with Romanian characters and columns in place.
+        """
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+        writer.writerow(CSV_HEADER)
+        for row in self.repository.export_rows(start, end):
+            writer.writerow(
+                [
+                    row.id,
+                    _neutralise(row.facility),
+                    _neutralise(row.student),
+                    _neutralise(row.email),
+                    row.booking_date.isoformat(),
+                    row.start_time.strftime("%H:%M"),
+                    row.end_time.strftime("%H:%M"),
+                    STATUS_LABELS.get(row.status, row.status),
+                    _neutralise(row.rejection_reason),
+                    _neutralise(row.notes),
+                    row.created_at.strftime("%Y-%m-%d %H:%M"),
+                ]
+            )
+        return "﻿" + buffer.getvalue()

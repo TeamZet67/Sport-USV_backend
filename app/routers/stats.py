@@ -1,9 +1,10 @@
-"""REST endpoints of the administrator statistics (KAN-61)."""
+"""REST endpoints of the administrator statistics (KAN-61, KAN-62)."""
 
 import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -66,3 +67,27 @@ def occupancy(
     the weekly schedule of each facility.
     """
     return service.occupancy(*_period(date_from, date_to))
+
+
+@router.get(
+    "/bookings.csv",
+    response_class=Response,
+    responses={
+        **ERRORS,
+        status.HTTP_200_OK: {"content": {"text/csv": {}}},
+    },
+)
+def export_bookings(
+    _admin: AdminUser,
+    service: Service,
+    date_from: DateFrom = None,
+    date_to: DateTo = None,
+) -> Response:
+    """Download the bookings of the period as CSV (admin only)."""
+    start, end = _period(date_from, date_to)
+    filename = f"rezervari_{start.isoformat()}_{end.isoformat()}.csv"
+    return Response(
+        content=service.bookings_csv(start, end),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
