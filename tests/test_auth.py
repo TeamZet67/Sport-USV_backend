@@ -416,3 +416,50 @@ def test_role_is_read_from_database_not_token(
         FACILITIES_URL, json=VALID_FACILITY, headers=headers
     )
     _assert_error(response, 403)
+
+
+def _raw_bearer(token: str | None) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_logout_revokes_the_token(
+    client: TestClient, make_user: Callable[..., User]
+) -> None:
+    """A token copied before logout no longer works after it (KAN-59)."""
+    user = make_user()
+    client.post(
+        LOGIN_URL, json={"email": user.email, "password": TEST_PASSWORD}
+    )
+    token = client.cookies.get(get_settings().auth_cookie_name)
+    assert client.get(ME_URL, headers=_raw_bearer(token)).status_code == 200
+
+    assert client.post(LOGOUT_URL).status_code == 204
+    _assert_error(client.get(ME_URL, headers=_raw_bearer(token)), 401)
+
+
+def test_logout_with_bearer_revokes_only_that_token(
+    client: TestClient, make_user: Callable[..., User]
+) -> None:
+    """Other sessions of the same user stay valid after one logout."""
+    user = make_user()
+    tokens = []
+    for _ in range(2):
+        client.post(
+            LOGIN_URL, json={"email": user.email, "password": TEST_PASSWORD}
+        )
+        tokens.append(client.cookies.get(get_settings().auth_cookie_name))
+        client.cookies.clear()
+    assert tokens[0] != tokens[1]
+
+    client.post(LOGOUT_URL, headers=_raw_bearer(tokens[0]))
+    _assert_error(client.get(ME_URL, headers=_raw_bearer(tokens[0])), 401)
+    assert (
+        client.get(ME_URL, headers=_raw_bearer(tokens[1])).status_code == 200
+    )
+
+
+def test_logout_without_token_is_harmless(client: TestClient) -> None:
+    """Logging out with no session or a garbage token still returns 204."""
+    assert client.post(LOGOUT_URL).status_code == 204
+    response = client.post(LOGOUT_URL, headers=_raw_bearer("garbage"))
+    assert response.status_code == 204

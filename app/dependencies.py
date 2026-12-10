@@ -32,26 +32,34 @@ def _unauthorized(message: str) -> HTTPException:
     )
 
 
-def get_current_user(
+def get_request_token(
     request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
     ],
+) -> str | None:
+    """Return the access token sent with the request, if any.
+
+    The browser frontend sends the token in an HttpOnly cookie; other API
+    clients (Swagger UI, tests, scripts) may use ``Authorization: Bearer``.
+    """
+    if credentials is not None:
+        return credentials.credentials
+    return request.cookies.get(get_settings().auth_cookie_name)
+
+
+RequestToken = Annotated[str | None, Depends(get_request_token)]
+
+
+def get_current_user(
+    token: RequestToken,
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
     """Return the user identified by the access token.
 
-    The browser frontend sends the token in an HttpOnly cookie; other API
-    clients (Swagger UI, tests, scripts) may use ``Authorization: Bearer``.
-
     The user is loaded from the database on every request, so deleted
     accounts and role changes take effect immediately.
     """
-    token = (
-        credentials.credentials
-        if credentials is not None
-        else request.cookies.get(get_settings().auth_cookie_name)
-    )
     if not token:
         raise _unauthorized(NOT_AUTHENTICATED_MESSAGE)
     try:
