@@ -2,12 +2,24 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
 from app.models.user import User as UserModel
+from app.rate_limit import (
+    login_key,
+    login_limiter,
+    too_many_attempts_message,
+)
 from app.schemas.error import ErrorResponse
 from app.schemas.user import AuthResponse, LoginRequest, RegisterRequest, User
 from app.security import TOKEN_TYPE
@@ -53,20 +65,40 @@ def register(data: RegisterRequest, service: Service) -> UserModel:
     responses={
         status.HTTP_400_BAD_REQUEST: {"model": ErrorResponse},
         status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"model": ErrorResponse},
     },
 )
 def login(
-    data: LoginRequest, service: Service, response: Response
+    data: LoginRequest,
+    service: Service,
+    request: Request,
+    response: Response,
 ) -> AuthResponse:
-    """Check the credentials and set the JWT as an HttpOnly cookie."""
+    """Check the credentials and set the JWT as an HttpOnly cookie.
+
+    After too many failed attempts for the same email from the same
+    address, further attempts are refused with 429 for a while (KAN-58).
+    """
+    key = login_key(
+        data.email, request.client.host if request.client else None
+    )
+    wait = login_limiter.retry_after(key)
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=too_many_attempts_message(wait),
+            headers={"Retry-After": str(wait)},
+        )
     try:
         token, expires_in, user = service.login(data)
     except InvalidCredentialsError as error:
+        login_limiter.record_failure(key)
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             detail=str(error),
             headers={"WWW-Authenticate": TOKEN_TYPE},
         ) from error
+    login_limiter.reset(key)
     settings = get_settings()
     response.set_cookie(
         key=settings.auth_cookie_name,
